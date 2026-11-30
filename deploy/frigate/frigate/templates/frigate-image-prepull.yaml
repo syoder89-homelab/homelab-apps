@@ -37,7 +37,7 @@ spec:
                     app.kubernetes.io/instance: frigate
       containers:
         - name: prepull
-          image: "ghcr.io/blakeblackshear/frigate:0.18.0"
+          image: "ghcr.io/blakeblackshear/frigate:0.18.3"
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c", "exit 0"]
           resources:
