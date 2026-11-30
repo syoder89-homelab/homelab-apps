@@ -37,7 +37,7 @@ spec:
                     app.kubernetes.io/instance: test-home-assistant
       containers:
         - name: prepull
-          image: "ghcr.io/home-assistant/home-assistant:2026.10.1"
+          image: "ghcr.io/home-assistant/home-assistant:2026.11.3"
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c", "exit 0"]
           resources:
