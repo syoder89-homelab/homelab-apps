@@ -2,9 +2,9 @@ apiVersion: v2
 name: home-assistant
 description: An Umbrella Helm chart for deploying Home Assistant
 type: application
-version: "0.3.86"
-appVersion: "2026.10.1"  # Home Assistant release shipped by chart 0.3.86; used by the image prepull Job
+version: "0.3.93"
+appVersion: "2026.11.3"  # Home Assistant release shipped by chart 0.3.93; used by the image prepull Job
 dependencies:
   - name: home-assistant
-    version: "0.3.86"
+    version: "0.3.93"
     repository: "http://pajikos.github.io/home-assistant-helm-chart"
