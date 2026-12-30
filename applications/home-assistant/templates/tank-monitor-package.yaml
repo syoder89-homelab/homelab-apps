@@ -62,3 +62,5 @@ data:
               {{ (r[0].value[1] | float(0) | round(0)) if r | length > 0 else none }}`}}
   battery.yaml: |
 {{ .Files.Get "files/battery.yaml" | indent 4 }}
+  grid.yaml: |
+{{ .Files.Get "files/grid.yaml" | indent 4 }}
