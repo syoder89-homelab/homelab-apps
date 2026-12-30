@@ -1,6 +1,8 @@
 # Battery template sensors (replace the former "Battery ..." UI template helpers).
 # Delete those helpers in the HA UI before enabling this, otherwise the new entities get a _2 suffix.
 # Power is negative while discharging, positive while charging.
+# The "Battery time ..." sensors are text, not numbers: one unit (min / h / d), at most 2 digits
+# (e.g. 45 min, 5.3 h, 18 h, 2.5 d), so they fit small dashboard tiles.
 template:
   - sensor:
       - name: Battery remaining kWh
@@ -40,55 +42,78 @@ template:
 
       - name: Battery time to empty
         unique_id: battery_time_to_empty
-        unit_of_measurement: hours
         availability: >-
           {{ is_number(states('sensor.parallel_group_a_battery_power'))
              and is_number(states('sensor.battery_remaining_kwh')) }}
         state: >-
+          {% macro dur(hours) -%}
+            {%- set h = [hours | float(0), 0] | max -%}
+            {%- if h * 60 < 99.5 -%}{{ (h * 60) | round(0) | int }} min
+            {%- elif h < 9.95 -%}{{ h | round(1) }} h
+            {%- elif h < 47.5 -%}{{ h | round(0) | int }} h
+            {%- elif h / 24 < 9.95 -%}{{ (h / 24) | round(1) }} d
+            {%- elif h / 24 < 99.5 -%}{{ (h / 24) | round(0) | int }} d
+            {%- else -%}99+ d{%- endif -%}
+          {%- endmacro %}
           {% set p = states('sensor.parallel_group_a_battery_power') | float %}
           {% if p < 0 %}
-            {{ (states('sensor.battery_remaining_kwh') | float * 1000) / p * -1 }}
+            {{ dur((states('sensor.battery_remaining_kwh') | float * 1000) / p * -1) }}
           {% else %}
-            0
+            0 min
           {% endif %}
 
       - name: Battery time to full
         unique_id: battery_time_to_full
-        unit_of_measurement: hours
         availability: >-
           {{ is_number(states('sensor.parallel_group_a_battery_power'))
              and is_number(states('sensor.battery_full_kwh'))
              and is_number(states('sensor.battery_remaining_kwh')) }}
         state: >-
+          {% macro dur(hours) -%}
+            {%- set h = [hours | float(0), 0] | max -%}
+            {%- if h * 60 < 99.5 -%}{{ (h * 60) | round(0) | int }} min
+            {%- elif h < 9.95 -%}{{ h | round(1) }} h
+            {%- elif h < 47.5 -%}{{ h | round(0) | int }} h
+            {%- elif h / 24 < 9.95 -%}{{ (h / 24) | round(1) }} d
+            {%- elif h / 24 < 99.5 -%}{{ (h / 24) | round(0) | int }} d
+            {%- else -%}99+ d{%- endif -%}
+          {%- endmacro %}
           {% set p = states('sensor.parallel_group_a_battery_power') | float %}
           {% if p > 0 %}
-            {{ (states('sensor.battery_full_kwh') | float
-                - states('sensor.battery_remaining_kwh') | float) * 1000 / p }}
+            {{ dur((states('sensor.battery_full_kwh') | float
+                    - states('sensor.battery_remaining_kwh') | float) * 1000 / p) }}
           {% else %}
-            0
+            0 min
           {% endif %}
 
-      # Hours until the battery drops to the on-grid cutoff SOC.
+      # Time until the battery drops to the on-grid cutoff SOC, as text (one unit, max 2 digits).
       - name: Battery time to grid cutover
         unique_id: battery_time_to_grid_cutover
-        unit_of_measurement: hours
         availability: >-
           {{ is_number(states('sensor.parallel_group_a_battery_power'))
              and is_number(states('sensor.battery_remaining_kwh'))
              and is_number(states('sensor.battery_cutover_to_grid_kwh')) }}
         state: >-
+          {% macro dur(hours) -%}
+            {%- set h = [hours | float(0), 0] | max -%}
+            {%- if h * 60 < 99.5 -%}{{ (h * 60) | round(0) | int }} min
+            {%- elif h < 9.95 -%}{{ h | round(1) }} h
+            {%- elif h < 47.5 -%}{{ h | round(0) | int }} h
+            {%- elif h / 24 < 9.95 -%}{{ (h / 24) | round(1) }} d
+            {%- elif h / 24 < 99.5 -%}{{ (h / 24) | round(0) | int }} d
+            {%- else -%}99+ d{%- endif -%}
+          {%- endmacro %}
           {% set p = states('sensor.parallel_group_a_battery_power') | float %}
           {% if p < 0 %}
-            {{ ((states('sensor.battery_remaining_kwh') | float
-                 - states('sensor.battery_cutover_to_grid_kwh') | float) * 1000) / p * -1 }}
+            {{ dur(((states('sensor.battery_remaining_kwh') | float
+                     - states('sensor.battery_cutover_to_grid_kwh') | float) * 1000) / p * -1) }}
           {% else %}
-            0
+            0 min
           {% endif %}
 
-      # Hours of runtime left: to cutover SOC while above it, else to empty.
+      # Runtime left as text (one unit, max 2 digits): to cutover SOC while above it, else to empty.
       - name: Battery time remaining
         unique_id: battery_time_remaining
-        unit_of_measurement: hours
         availability: >-
           {{ is_number(states('sensor.parallel_group_a_battery_power'))
              and is_number(states('sensor.battery_remaining_kwh'))
@@ -97,17 +122,26 @@ template:
              and is_number(states('sensor.battery_bank_50860e0264_battery_bank_soc'))
              and is_number(states('number.flexboss21_50860e0264_on_grid_soc_cut_off')) }}
         state: >-
+          {% macro dur(hours) -%}
+            {%- set h = [hours | float(0), 0] | max -%}
+            {%- if h * 60 < 99.5 -%}{{ (h * 60) | round(0) | int }} min
+            {%- elif h < 9.95 -%}{{ h | round(1) }} h
+            {%- elif h < 47.5 -%}{{ h | round(0) | int }} h
+            {%- elif h / 24 < 9.95 -%}{{ (h / 24) | round(1) }} d
+            {%- elif h / 24 < 99.5 -%}{{ (h / 24) | round(0) | int }} d
+            {%- else -%}99+ d{%- endif -%}
+          {%- endmacro %}
           {% set p = states('sensor.parallel_group_a_battery_power') | float %}
           {% set remaining = states('sensor.battery_remaining_kwh') | float %}
           {% if p < 0 %}
             {% if states('sensor.battery_bank_50860e0264_battery_bank_soc') | float
                   >= states('number.flexboss21_50860e0264_on_grid_soc_cut_off') | float %}
-              {{ ((remaining - states('sensor.battery_cutover_to_grid_kwh') | float) * 1000) / p * -1 }}
+              {{ dur(((remaining - states('sensor.battery_cutover_to_grid_kwh') | float) * 1000) / p * -1) }}
             {% else %}
-              {{ (remaining * 1000) / p * -1 }}
+              {{ dur((remaining * 1000) / p * -1) }}
             {% endif %}
           {% elif p > 0 %}
-            {{ (states('sensor.battery_full_kwh') | float - remaining) * 1000 / p }}
+            {{ dur((states('sensor.battery_full_kwh') | float - remaining) * 1000 / p) }}
           {% else %}
-            0
+            0 min
           {% endif %}
