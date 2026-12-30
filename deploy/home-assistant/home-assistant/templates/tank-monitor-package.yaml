@@ -176,3 +176,75 @@ data:
               {% else %}
                 0
               {% endif %}
+    
+  grid.yaml: |
+    # Grid status and combined power sensors (replace the former UI group/min_max helpers
+    # "Grid Voltage" and "Combined battery power", the "Grid Power Outage" input_boolean, and the
+    # Grid Down / Grid Up / Grid power changed automations).
+    # Delete those helpers in the HA UI before enabling this, otherwise the new entities get a _2 suffix.
+    template:
+      - sensor:
+          # Total of both split-phase legs. Unavailable unless BOTH legs report, so a single missing
+          # leg can't look like a ~124 V sag (the old group sum silently dropped non-numeric members).
+          - name: Grid Voltage
+            unique_id: grid_voltage_total
+            unit_of_measurement: V
+            device_class: voltage
+            state_class: measurement
+            availability: >-
+              {{ is_number(states('sensor.grid_voltage_l1'))
+                 and is_number(states('sensor.grid_voltage_l2')) }}
+            state: >-
+              {{ (states('sensor.grid_voltage_l1') | float
+                  + states('sensor.grid_voltage_l2') | float) | round(1) }}
+    
+          - name: Combined battery power
+            unique_id: combined_battery_power_total
+            unit_of_measurement: W
+            device_class: power
+            state_class: measurement
+            availability: >-
+              {{ is_number(states('sensor.flexboss21_54462p1422_battery_power'))
+                 and is_number(states('sensor.flexboss21_50860e0264_battery_power')) }}
+            state: >-
+              {{ (states('sensor.flexboss21_54462p1422_battery_power') | float
+                  + states('sensor.flexboss21_50860e0264_battery_power') | float) | round(2) }}
+    
+      - binary_sensor:
+          # On = grid outage. Derived from the live voltage, so it is correct after restarts, with
+          # hysteresis (down below 230 V, back up above 235 V) and a debounce each way.
+          - name: Grid Power Outage
+            unique_id: grid_power_outage_derived
+            device_class: problem
+            delay_on: "00:00:10"
+            delay_off: "00:00:30"
+            availability: "{{ is_number(states('sensor.grid_voltage')) }}"
+            state: >-
+              {% set v = states('sensor.grid_voltage') | float %}
+              {{ v < 230 or (this.state == 'on' and v < 235) }}
+    
+    automation:
+      - id: grid_power_outage_notify
+        alias: Grid power outage notification
+        description: Notify when grid power is lost or restored (ignores unavailable/unknown).
+        mode: queued
+        triggers:
+          - trigger: state
+            entity_id: binary_sensor.grid_power_outage
+            from: ["on", "off"]
+            to: ["on", "off"]
+        actions:
+          - variables:
+              lost: "{{ trigger.to_state.state == 'on' }}"
+              title: "{{ 'Grid power lost' if lost else 'Grid power restored' }}"
+              message: >-
+                {{ 'Grid voltage dropped to' if lost else 'Grid voltage is back at' }}
+                {{ states('sensor.grid_voltage') }} V.
+          - action: notify.mobile_app_pixel_9_pro_xl
+            data:
+              title: "{{ title }}"
+              message: "{{ message }}"
+          - action: notify.persistent_notification
+            data:
+              title: "{{ title }}"
+              message: "{{ message }}"
