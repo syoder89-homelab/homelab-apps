@@ -1,0 +1,113 @@
+# Battery template sensors (replace the former "Battery ..." UI template helpers).
+# Delete those helpers in the HA UI before enabling this, otherwise the new entities get a _2 suffix.
+# Power is negative while discharging, positive while charging.
+template:
+  - sensor:
+      - name: Battery remaining kWh
+        unique_id: battery_remaining_kwh
+        unit_of_measurement: kWh
+        device_class: energy
+        state_class: total
+        availability: >-
+          {{ is_number(states('sensor.battery_bank_50860e0264_battery_bank_current_capacity'))
+             and is_number(states('sensor.battery_bank_50860e0264_battery_bank_voltage')) }}
+        state: >-
+          {{ (states('sensor.battery_bank_50860e0264_battery_bank_current_capacity') | float
+              * states('sensor.battery_bank_50860e0264_battery_bank_voltage') | float) / 1000 }}
+
+      - name: Battery full kWh
+        unique_id: battery_full_kwh
+        unit_of_measurement: kWh
+        device_class: energy
+        state_class: total
+        availability: >-
+          {{ is_number(states('sensor.battery_bank_50860e0264_battery_bank_max_capacity'))
+             and is_number(states('sensor.battery_bank_50860e0264_battery_bank_voltage')) }}
+        state: >-
+          {{ (states('sensor.battery_bank_50860e0264_battery_bank_max_capacity') | float
+              * states('sensor.battery_bank_50860e0264_battery_bank_voltage') | float) / 1000 }}
+
+      - name: Battery cutover to grid kwh
+        unique_id: battery_cutover_to_grid_kwh
+        unit_of_measurement: kWh
+        device_class: energy
+        availability: >-
+          {{ is_number(states('number.flexboss21_50860e0264_on_grid_soc_cut_off'))
+             and is_number(states('sensor.battery_full_kwh')) }}
+        state: >-
+          {{ states('number.flexboss21_50860e0264_on_grid_soc_cut_off') | float
+             * states('sensor.battery_full_kwh') | float / 100 }}
+
+      - name: Battery time to empty
+        unique_id: battery_time_to_empty
+        unit_of_measurement: hours
+        availability: >-
+          {{ is_number(states('sensor.parallel_group_a_battery_power'))
+             and is_number(states('sensor.battery_remaining_kwh')) }}
+        state: >-
+          {% set p = states('sensor.parallel_group_a_battery_power') | float %}
+          {% if p < 0 %}
+            {{ (states('sensor.battery_remaining_kwh') | float * 1000) / p * -1 }}
+          {% else %}
+            0
+          {% endif %}
+
+      - name: Battery time to full
+        unique_id: battery_time_to_full
+        unit_of_measurement: hours
+        availability: >-
+          {{ is_number(states('sensor.parallel_group_a_battery_power'))
+             and is_number(states('sensor.battery_full_kwh'))
+             and is_number(states('sensor.battery_remaining_kwh')) }}
+        state: >-
+          {% set p = states('sensor.parallel_group_a_battery_power') | float %}
+          {% if p > 0 %}
+            {{ (states('sensor.battery_full_kwh') | float
+                - states('sensor.battery_remaining_kwh') | float) * 1000 / p }}
+          {% else %}
+            0
+          {% endif %}
+
+      # Hours until the battery drops to the on-grid cutoff SOC.
+      - name: Battery time to grid cutover
+        unique_id: battery_time_to_grid_cutover
+        unit_of_measurement: hours
+        availability: >-
+          {{ is_number(states('sensor.parallel_group_a_battery_power'))
+             and is_number(states('sensor.battery_remaining_kwh'))
+             and is_number(states('sensor.battery_cutover_to_grid_kwh')) }}
+        state: >-
+          {% set p = states('sensor.parallel_group_a_battery_power') | float %}
+          {% if p < 0 %}
+            {{ ((states('sensor.battery_remaining_kwh') | float
+                 - states('sensor.battery_cutover_to_grid_kwh') | float) * 1000) / p * -1 }}
+          {% else %}
+            0
+          {% endif %}
+
+      # Hours of runtime left: to cutover SOC while above it, else to empty.
+      - name: Battery time remaining
+        unique_id: battery_time_remaining
+        unit_of_measurement: hours
+        availability: >-
+          {{ is_number(states('sensor.parallel_group_a_battery_power'))
+             and is_number(states('sensor.battery_remaining_kwh'))
+             and is_number(states('sensor.battery_full_kwh'))
+             and is_number(states('sensor.battery_cutover_to_grid_kwh'))
+             and is_number(states('sensor.battery_bank_50860e0264_battery_bank_soc'))
+             and is_number(states('number.flexboss21_50860e0264_on_grid_soc_cut_off')) }}
+        state: >-
+          {% set p = states('sensor.parallel_group_a_battery_power') | float %}
+          {% set remaining = states('sensor.battery_remaining_kwh') | float %}
+          {% if p < 0 %}
+            {% if states('sensor.battery_bank_50860e0264_battery_bank_soc') | float
+                  >= states('number.flexboss21_50860e0264_on_grid_soc_cut_off') | float %}
+              {{ ((remaining - states('sensor.battery_cutover_to_grid_kwh') | float) * 1000) / p * -1 }}
+            {% else %}
+              {{ (remaining * 1000) / p * -1 }}
+            {% endif %}
+          {% elif p > 0 %}
+            {{ (states('sensor.battery_full_kwh') | float - remaining) * 1000 / p }}
+          {% else %}
+            0
+          {% endif %}

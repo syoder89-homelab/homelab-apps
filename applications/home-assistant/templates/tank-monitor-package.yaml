@@ -60,3 +60,5 @@ data:
             value_template: >-
               {{`{% set r = value_json.data.result %}
               {{ (r[0].value[1] | float(0) | round(0)) if r | length > 0 else none }}`}}
+  battery.yaml: |
+{{ .Files.Get "files/battery.yaml" | indent 4 }}
